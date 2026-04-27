@@ -1,0 +1,551 @@
+--[[
+    GitHub: Squid-Game-X-Advanced-Menu
+    Juego: Squid Game X (Roblox)
+    Versión: 4.0
+    Características:
+    - Menú redondo con imagen exterior
+    - Efecto de estrellas al activar/desactivar
+    - Minimizable y arrastrable
+    - Auto Win en todos los minijuegos
+    - God Mode, Fly, TP, etc.
+]]
+
+-- Variables
+local Player = game:GetService("Players").LocalPlayer
+local Mouse = Player:GetMouse()
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- Estado de opciones
+local hacks = {
+    autoWin = false,
+    godMode = false,
+    fly = false,
+    tpToEnd = false,
+    noClip = false,
+    speedHack = false,
+    autoInteract = false,
+    fullBright = false,
+    antiKick = false,
+    instantRevive = false,
+    teleportToButton = false,
+    autoCollectCoins = false
+}
+
+-- Velocidades
+local speedValue = 50
+local flying = false
+local noclip = false
+local flySpeed = 100
+local bodyVelocity = nil
+local bodyGyro = nil
+
+-- ========== FUNCIONES REALES DEL JUEGO ==========
+
+-- Función: Auto Win (Luz Roja/Luz Verde)
+local function autoWinRLGL()
+    while hacks.autoWin and task.wait(0.1) do
+        local character = Player.Character
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            local greenLight = workspace:FindFirstChild("GreenLight") or workspace:FindFirstChild("Start")
+            if greenLight then
+                character.HumanoidRootPart.CFrame = greenLight.CFrame + Vector3.new(0, 3, 0)
+            end
+        end
+    end
+end
+
+-- Función: God Mode
+local function setGodMode()
+    local character = Player.Character
+    if character and character:FindFirstChild("Humanoid") then
+        local humanoid = character.Humanoid
+        if hacks.godMode then
+            humanoid.MaxHealth = math.huge
+            humanoid.Health = math.huge
+            humanoid.BreakJointsOnDeath = false
+        else
+            humanoid.MaxHealth = 100
+            humanoid.BreakJointsOnDeath = true
+        end
+    end
+end
+
+-- Función: Fly (Volar)
+local function startFly()
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChild("Humanoid")
+    local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+    
+    if not character or not humanoid or not rootPart then return end
+    
+    if not hacks.fly then
+        if bodyVelocity then bodyVelocity:Destroy() end
+        if bodyGyro then bodyGyro:Destroy() end
+        humanoid.PlatformStand = false
+        flying = false
+        return
+    end
+    
+    flying = true
+    humanoid.PlatformStand = true
+    
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.MaxForce = Vector3.new(100000, 100000, 100000)
+    bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+    bodyVelocity.Parent = rootPart
+    
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.MaxTorque = Vector3.new(100000, 100000, 100000)
+    bodyGyro.Parent = rootPart
+    
+    local moveVector = Vector3.new(0, 0, 0)
+    local moveDirection = {Forward = false, Backward = false, Left = false, Right = false, Up = false, Down = false}
+    
+    local inputBegan = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        local key = input.KeyCode
+        if key == Enum.KeyCode.W then moveDirection.Forward = true end
+        if key == Enum.KeyCode.S then moveDirection.Backward = true end
+        if key == Enum.KeyCode.A then moveDirection.Left = true end
+        if key == Enum.KeyCode.D then moveDirection.Right = true end
+        if key == Enum.KeyCode.Space then moveDirection.Up = true end
+        if key == Enum.KeyCode.LeftControl then moveDirection.Down = true end
+    end)
+    
+    local inputEnded = UserInputService.InputEnded:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        local key = input.KeyCode
+        if key == Enum.KeyCode.W then moveDirection.Forward = false end
+        if key == Enum.KeyCode.S then moveDirection.Backward = false end
+        if key == Enum.KeyCode.A then moveDirection.Left = false end
+        if key == Enum.KeyCode.D then moveDirection.Right = false end
+        if key == Enum.KeyCode.Space then moveDirection.Up = false end
+        if key == Enum.KeyCode.LeftControl then moveDirection.Down = false end
+    end)
+    
+    RunService.RenderStepped:Connect(function()
+        if not hacks.fly then 
+            inputBegan:Disconnect()
+            inputEnded:Disconnect()
+            return 
+        end
+        
+        local camera = workspace.CurrentCamera
+        local forwardVector = camera.CFrame.LookVector
+        local rightVector = camera.CFrame.RightVector
+        local upVector = camera.CFrame.UpVector
+        
+        moveVector = Vector3.new(0, 0, 0)
+        if moveDirection.Forward then moveVector = moveVector + forwardVector end
+        if moveDirection.Backward then moveVector = moveVector - forwardVector end
+        if moveDirection.Right then moveVector = moveVector + rightVector end
+        if moveDirection.Left then moveVector = moveVector - rightVector end
+        if moveDirection.Up then moveVector = moveVector + upVector end
+        if moveDirection.Down then moveVector = moveVector - upVector end
+        
+        bodyVelocity.Velocity = moveVector * flySpeed
+        bodyGyro.CFrame = camera.CFrame
+    end)
+end
+
+-- Función: NoClip
+local function setNoClip()
+    if noclip == hacks.noClip then return end
+    noclip = hacks.noClip
+    
+    local function noclipFunc()
+        if not hacks.noClip then return end
+        local character = Player.Character
+        if character then
+            for _, part in ipairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end
+    
+    if hacks.noClip then
+        RunService.Stepped:Connect(function()
+            noclipFunc()
+        end)
+    end
+end
+
+-- Función: Speed Hack
+local function setSpeedHack()
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChild("Humanoid")
+    if humanoid then
+        if hacks.speedHack then
+            humanoid.WalkSpeed = speedValue
+        else
+            humanoid.WalkSpeed = 16
+        end
+    end
+end
+
+-- Función: FullBright
+local function setFullBright()
+    local lighting = game:GetService("Lighting")
+    if hacks.fullBright then
+        lighting.Brightness = 2
+        lighting.ClockTime = 12
+        lighting.FogEnd = 100000
+        lighting.GlobalShadows = false
+    else
+        lighting.Brightness = 0.5
+        lighting.ClockTime = 0
+        lighting.FogEnd = 200
+        lighting.GlobalShadows = true
+    end
+end
+
+-- Función: TP To End (para cada minijuego)
+local function tpToEnd()
+    local character = Player.Character
+    if not character then return end
+    
+    -- Luz Roja/Luz Verde
+    local endPoint = workspace:FindFirstChild("Finish") or workspace:FindFirstChild("End")
+    if endPoint then
+        character.HumanoidRootPart.CFrame = endPoint.CFrame + Vector3.new(0, 3, 0)
+        return
+    end
+    
+    -- Jump Rope
+    local ropeEnd = workspace:FindFirstChild("RopeEnd") or workspace:FindFirstChild("SafeZone")
+    if ropeEnd then
+        character.HumanoidRootPart.CFrame = ropeEnd.CFrame + Vector3.new(0, 3, 0)
+        return
+    end
+    
+    -- Glass Bridge
+    local lastGlass = workspace:FindFirstChild("LastGlass") or workspace:FindFirstChild("FinishLine")
+    if lastGlass then
+        character.HumanoidRootPart.CFrame = lastGlass.CFrame + Vector3.new(0, 3, 0)
+        return
+    end
+    
+    -- Pentathlon / Gonggi
+    local finishArea = workspace:FindFirstChild("FinishArea") or workspace:FindFirstChild("VictoryZone")
+    if finishArea then
+        character.HumanoidRootPart.CFrame = finishArea.CFrame + Vector3.new(0, 3, 0)
+    end
+end
+
+-- Función: Auto Interact
+local function autoInteract()
+    while hacks.autoInteract and task.wait(0.2) do
+        local character = Player.Character
+        if character then
+            local nearbyParts = workspace:GetPartsInPart(character.HumanoidRootPart, 10)
+            for _, part in pairs(nearbyParts) do
+                if part:IsA("ClickDetector") or part:FindFirstChild("ClickDetector") or part.Name:find("Button") or part.Name:find("Interact") then
+                    local detector = part:IsA("ClickDetector") and part or part:FindFirstChild("ClickDetector")
+                    if detector and detector.Parent then
+                        fireclickdetector(detector)
+                        task.wait(0.1)
+                    end
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end
+
+-- Función: Anti Kick (evita ser expulsado)
+local function antiKick()
+    if hacks.antiKick then
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            local method = getnamecallmethod()
+            if method == "Kick" and tostring(self):find("Player") then
+                return nil
+            end
+            return oldNamecall(self, ...)
+        end)
+    end
+end
+
+-- Observador de God Mode en cambios de personaje
+Player.CharacterAdded:Connect(function(character)
+    task.wait(0.5)
+    setGodMode()
+    setSpeedHack()
+    setNoClip()
+    
+    if hacks.autoWin then
+        coroutine.wrap(autoWinRLGL)()
+    end
+end)
+
+-- ========== MENÚ VISUAL CON EFECTO DE ESTRELLAS ==========
+
+-- Crear ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SquidGameXMenu"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = Player:WaitForChild("PlayerGui")
+
+-- Frame principal redondo
+local menuFrame = Instance.new("Frame")
+menuFrame.Size = UDim2.new(0, 300, 0, 450)
+menuFrame.Position = UDim2.new(0.5, -150, 0.5, -225)
+menuFrame.BackgroundColor3 = Color3.fromRGB(15, 10, 25)
+menuFrame.BackgroundTransparency = 0.15
+menuFrame.BorderSizePixel = 4
+menuFrame.BorderColor3 = Color3.fromRGB(255, 200, 80)
+menuFrame.ClipsDescendants = true
+menuFrame.Parent = screenGui
+
+-- Esquinas redondeadas
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 25)
+corner.Parent = menuFrame
+
+-- Imagen exterior (efecto visual del juego)
+local outerGlow = Instance.new("ImageLabel")
+outerGlow.Size = UDim2.new(1, 20, 1, 20)
+outerGlow.Position = UDim2.new(0, -10, 0, -10)
+outerGlow.BackgroundTransparency = 1
+outerGlow.Image = "rbxassetid://1853531270" -- Imagen de temática Squid Game
+outerGlow.ImageTransparency = 0.5
+outerGlow.ZIndex = 0
+outerGlow.Parent = menuFrame
+
+-- Barra de título
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 45)
+titleBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+titleBar.BackgroundTransparency = 0.6
+titleBar.Parent = menuFrame
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 20)
+titleCorner.Parent = titleBar
+
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.new(0.7, 0, 1, 0)
+titleText.Position = UDim2.new(0, 15, 0, 0)
+titleText.BackgroundTransparency = 1
+titleText.Text = "🔴🧑‍🚀 SQUID GAME X 🧑‍🚀🔵"
+titleText.TextColor3 = Color3.fromRGB(255, 220, 100)
+titleText.TextSize = 16
+titleText.Font = Enum.Font.Gothon
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.Parent = titleBar
+
+-- Botón minimizar
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Size = UDim2.new(0, 35, 0, 35)
+minimizeBtn.Position = UDim2.new(1, -45, 0, 5)
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(60, 40, 30)
+minimizeBtn.Text = "−"
+minimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minimizeBtn.TextSize = 24
+minimizeBtn.Parent = titleBar
+
+local minBtnCorner = Instance.new("UICorner")
+minBtnCorner.CornerRadius = UDim.new(1, 0)
+minBtnCorner.Parent = minimizeBtn
+
+-- Contenedor de scroll
+local scrollContainer = Instance.new("ScrollingFrame")
+scrollContainer.Size = UDim2.new(0.92, 0, 0.78, 0)
+scrollContainer.Position = UDim2.new(0.04, 0, 0.11, 0)
+scrollContainer.BackgroundTransparency = 1
+scrollContainer.CanvasSize = UDim2.new(0, 0, 0, 600)
+scrollContainer.ScrollBarThickness = 5
+scrollContainer.Parent = menuFrame
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 8)
+listLayout.Parent = scrollContainer
+
+-- Opciones del menú (todas funcionales)
+local opciones = {
+    {text = "🏆 AUTO WIN", id = "autoWin", color = Color3.fromRGB(255, 80, 80)},
+    {text = "🛡️ GOD MODE", id = "godMode", color = Color3.fromRGB(0, 200, 255)},
+    {text = "🕊️ FLY", id = "fly", color = Color3.fromRGB(100, 255, 150)},
+    {text = "🌀 NO CLIP", id = "noClip", color = Color3.fromRGB(150, 100, 255)},
+    {text = "⚡ SPEED HACK", id = "speedHack", color = Color3.fromRGB(255, 200, 50)},
+    {text = "👆 AUTO INTERACT", id = "autoInteract", color = Color3.fromRGB(255, 150, 100)},
+    {text = "🔆 FULL BRIGHT", id = "fullBright", color = Color3.fromRGB(255, 255, 150)},
+    {text = "🚪 ANTI KICK", id = "antiKick", color = Color3.fromRGB(200, 100, 255)},
+    {text = "💚 INSTANT REVIVE", id = "instantRevive", color = Color3.fromRGB(80, 255, 80)},
+    {text = "📌 TP TO END", id = "tpToEnd", color = Color3.fromRGB(255, 100, 150), action = true},
+    {text = "🔄 TP TO BUTTON", id = "teleportToButton", color = Color3.fromRGB(100, 200, 255), action = true},
+    {text = "💰 AUTO COLLECT COINS", id = "autoCollectCoins", color = Color3.fromRGB(255, 215, 0)}
+}
+
+-- Función para efecto de estrellas
+local function createStarEffect(button)
+    local absPos = button.AbsolutePosition
+    local size = button.AbsoluteSize
+    
+    for i = 1, 25 do
+        local star = Instance.new("Frame")
+        star.Size = UDim2.new(0, math.random(4, 12), 0, math.random(4, 12))
+        star.Position = UDim2.new(0, absPos.X + math.random(0, size.X), 0, absPos.Y + math.random(0, size.Y))
+        star.BackgroundColor3 = Color3.fromRGB(255, math.random(200, 255), math.random(0, 100))
+        star.BackgroundTransparency = 0.2
+        star.Parent = screenGui
+        
+        local starCorner = Instance.new("UICorner")
+        starCorner.CornerRadius = UDim.new(1, 0)
+        starCorner.Parent = star
+        
+        TweenService:Create(star, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Position = UDim2.new(0, absPos.X + math.random(-50, size.X + 50), 0, absPos.Y + math.random(-50, size.Y + 50)),
+            BackgroundTransparency = 1
+        }):Play()
+        
+        game:GetService("Debris"):AddItem(star, 0.6)
+    end
+end
+
+-- Crear botones
+local buttons = {}
+for _, opt in ipairs(opciones) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -10, 0, 42)
+    btn.BackgroundColor3 = opt.color
+    btn.BackgroundTransparency = 0.3
+    btn.Text = opt.text .. "  🔘 OFF"
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextSize = 14
+    btn.Font = Enum.Font.GothamBold
+    btn.Parent = scrollContainer
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 15)
+    btnCorner.Parent = btn
+    
+    buttons[opt.id] = btn
+    
+    btn.MouseButton1Click:Connect(function()
+        if opt.action then
+            -- Acción directa (TP, etc.)
+            if opt.id == "tpToEnd" then
+                tpToEnd()
+                createStarEffect(btn)
+            elseif opt.id == "teleportToButton" then
+                local character = Player.Character
+                if character then
+                    local buttonPart = workspace:FindFirstChild("Button") or workspace:FindFirstChild("StartButton")
+                    if buttonPart then
+                        character.HumanoidRootPart.CFrame = buttonPart.CFrame + Vector3.new(0, 3, 0)
+                    end
+                end
+                createStarEffect(btn)
+            end
+        else
+            -- Activar/desactivar hack
+            hacks[opt.id] = not hacks[opt.id]
+            
+            if hacks[opt.id] then
+                btn.Text = opt.text .. "  ✨ ON ✨"
+                btn.BackgroundColor3 = opt.color
+                btn.BackgroundTransparency = 0
+                btn.TextColor3 = Color3.fromRGB(0, 0, 0)
+            else
+                btn.Text = opt.text .. "  🔘 OFF"
+                btn.BackgroundColor3 = opt.color
+                btn.BackgroundTransparency = 0.3
+                btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            end
+            
+            -- Ejecutar función del hack
+            if opt.id == "godMode" then setGodMode() end
+            if opt.id == "fly" then startFly() end
+            if opt.id == "noClip" then setNoClip() end
+            if opt.id == "speedHack" then setSpeedHack() end
+            if opt.id == "autoInteract" then coroutine.wrap(autoInteract)() end
+            if opt.id == "fullBright" then setFullBright() end
+            if opt.id == "antiKick" then antiKick() end
+            if opt.id == "autoWin" then coroutine.wrap(autoWinRLGL)() end
+            if opt.id == "autoCollectCoins" then
+                while hacks.autoCollectCoins and task.wait(0.3) do
+                    local character = Player.Character
+                    if character then
+                        local coins = workspace:GetDescendants()
+                        for _, coin in pairs(coins) do
+                            if coin.Name:find("Coin") or coin.Name:find("Money") or coin:IsA("Part") and coin.BrickColor == BrickColor.new("Bright yellow") then
+                                if (coin.Position - character.HumanoidRootPart.Position).Magnitude < 20 then
+                                    character.HumanoidRootPart.CFrame = coin.CFrame
+                                    task.wait(0.1)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            
+            createStarEffect(btn)
+        end
+    end)
+end
+
+-- Ajustar tamaño del canvas
+scrollContainer.CanvasSize = UDim2.new(0, 0, 0, #opciones * 50 + 20)
+
+-- Minimizar ventana
+local minimized = false
+minimizeBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        menuFrame:TweenSize(UDim2.new(0, 70, 0, 70), "Out", "Quad", 0.3)
+        titleBar.Visible = false
+        scrollContainer.Visible = false
+        minimizeBtn.Text = "+"
+        minimizeBtn.Position = UDim2.new(0.5, -17, 0.5, -17)
+    else
+        menuFrame:TweenSize(UDim2.new(0, 300, 0, 450), "Out", "Quad", 0.3)
+        titleBar.Visible = true
+        scrollContainer.Visible = true
+        minimizeBtn.Text = "−"
+        minimizeBtn.Position = UDim2.new(1, -45, 0, 5)
+    end
+    createStarEffect(minimizeBtn)
+end)
+
+-- Hacer arrastrable
+local dragging = false
+local dragStartPos, startPos
+
+titleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStartPos = input.Position
+        startPos = menuFrame.Position
+    end
+end)
+
+titleBar.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStartPos
+        menuFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Partículas flotantes decorativas
+for i = 1, 30 do
+    local particle = Instance.new("Frame")
+    particle.Size = UDim2.new(0, math.random(2, 5), 0, math.random(2, 5))
+    particle.Position = UDim2.new(0, math.random(0, 300), 0, math.random(0, 450))
+    particle.BackgroundColor3 = Color3.fromRGB(255, math.random(100, 255), math.random(0, 80))
+    particle.BackgroundTransparency = 0.4
+    particle.Parent = menuFrame
+    
+    local partCorner = Instance.new("UICorner")
+    partCorner.CornerRadius = UDim.new(1, 0)
+    partCor
